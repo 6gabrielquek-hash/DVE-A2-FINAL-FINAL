@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ECOQuest | Kids’ Interactive Game Board</title>
+
+  <script type="module"
+    src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js">
+  </script>
+
+  <style>
+    @font-face {
+      font-family: "Studio Helvetica World";
+      src: local("Helvetica World"),
+           url("./assets/HelveticaWorld-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Studio Helvetica World";
+      src: local("Helvetica World Bold"),
+           url("./assets/HelveticaWorld-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-display: swap;
+    }
+
+    :root {
+      --ink: #242426;
+      --muted: #565a5b;
+      --line: #d3d5d6;
+      --panel: #f7f8f8;
+      --teal: #146e6b;
+      --gutter: clamp(18px, 4vw, 64px);
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: #fff;
+      font: 16px/1.45 "Studio Helvetica World", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+
+    button, a { color: inherit; font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .5; cursor: default; }
+    a { text-underline-offset: 4px; }
+    :is(button, a):focus-visible { outline: 3px solid var(--teal); outline-offset: 3px; }
+
+    .micro {
+      font: 11px/1.4 ui-monospace, Consolas, monospace;
+      letter-spacing: .065em;
+      text-transform: uppercase;
+    }
+
+    .masthead {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 20px;
+      min-height: 64px;
+      padding: 6px var(--gutter);
+      background: var(--panel);
+    }
+
+    .brand { display: inline-flex; text-decoration: none; }
+    .brand img, .brand svg { display: block; width: 90px; height: 46px; }
+    nav { display: flex; align-items: center; gap: clamp(12px, 3vw, 44px); }
+    nav a { padding-block: 12px; text-decoration: none; font-weight: 700; }
+    nav a:hover { text-decoration: underline; }
+    .breadcrumb { margin: 0; padding: 10px 18px; color: var(--muted); }
+
+    .product-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 7fr) minmax(280px, 3fr);
+      align-items: start;
+      gap: 12px;
+    }
+
+    .gallery {
+      min-width: 0;
+      margin: 0;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #e9ecef;
+    }
+
+    /* On-page viewer height. The camera angle is set separately in the HTML. */
+    #model {
+      position: relative;
+      display: block;
+      width: 100%;
+      height: clamp(380px, 78vh, 860px);
+      height: clamp(380px, 78svh, 860px);
+      background: radial-gradient(ellipse at 48% 42%, #f7f8f8, #e5e8ea 85%);
+      --poster-color: #e9ecef;
+      --progress-bar-color: var(--teal);
+    }
+
+    #model:not(:defined) {
+      background: #e9ecef url("./poster.png") center / contain no-repeat;
+    }
+
+    #model:not(:defined) > * { visibility: hidden; }
+
+    .gallery-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      min-height: 48px;
+      padding: 10px 16px;
+      background: #f2f4f4;
+      font-size: .9rem;
+    }
+
+    .pin {
+      width: 27px;
+      height: 27px;
+      padding: 0;
+      border: 2px solid white;
+      border-radius: 50%;
+      background: var(--ink);
+      color: white;
+      box-shadow: 0 0 0 1px #424445;
+      font: 700 12px/1 monospace;
+    }
+
+    .pin:not([data-visible]) { visibility: hidden; }
+    .pin[aria-pressed="true"] { background: var(--teal); }
+
+    .ar-button {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: white;
+      font-weight: 700;
+    }
+
+    .details {
+      min-width: 0;
+      padding: clamp(18px, 2vw, 36px);
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
+    .kicker { margin: 0 0 8px; color: var(--muted); }
+    h1 { margin: 0; font-size: clamp(2rem, 3vw, 3.3rem); line-height: 1; letter-spacing: -.05em; }
+    .subtitle { margin: 8px 0 0; color: var(--muted); }
+    .price { margin: 16px 0 0; font-size: 1.45rem; font-weight: 700; }
+    .price small { font: 12px monospace; color: var(--muted); }
+
+    .section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .section h2 { margin: 0 0 8px; font-size: 1rem; }
+    #color-name { font-weight: 400; }
+    .options, .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .swatch {
+      display: grid;
+      place-items: center;
+      width: 46px;
+      height: 44px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 5px;
+      background: transparent;
+    }
+
+    .swatch::before {
+      content: "";
+      width: 34px;
+      height: 24px;
+      border: 1px solid #0003;
+      border-radius: 3px;
+      background: var(--sample);
+    }
+
+    .swatch:hover, .swatch[aria-pressed="true"] { border-color: var(--ink); }
+
+    .options button, .remove {
+      min-height: 44px;
+      padding: 7px 12px;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      background: white;
+      font-size: .88rem;
+    }
+
+    .options button:enabled:hover, .remove:hover { border-color: var(--ink); }
+
+    .buy {
+      width: 100%;
+      min-height: 48px;
+      margin-top: 16px;
+      border: 0;
+      border-radius: 4px;
+      background: var(--ink);
+      color: white;
+      font-weight: 700;
+    }
+
+    .buy:hover { background: #39393b; }
+    .status { margin: 8px 0 0; color: var(--muted); font-size: .87rem; }
+    .status:empty { margin: 0; }
+
+    /* Text only: no photo, placeholder, or unused image column. */
+    .product-description {
+      margin: clamp(24px, 3vw, 48px) var(--gutter) 0;
+      padding: 28px 0;
+      border-block: 1px solid var(--line);
+      scroll-margin-top: 20px;
+    }
+
+    .product-description h2, .bag h2 {
+      margin: 0 0 12px;
+      font-size: clamp(1.5rem, 2vw, 2rem);
+      line-height: 1.1;
+      letter-spacing: -.035em;
+    }
+
+    .product-description p { max-width: 68ch; margin: 0; line-height: 1.6; }
+    .bag { padding: 32px var(--gutter) 64px; }
+    #bag-items { max-width: 70ch; }
+
+    .bag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    #bag-total { font-weight: 700; }
+
+    @media (max-width: 900px) {
+      .product-layout { grid-template-columns: minmax(0, 1fr); }
+      #model { height: max(280px, 66vh); height: max(280px, 66svh); }
+      .details { padding: 22px; }
+    }
+
+    @media (max-width: 650px) {
+      nav { gap: 12px; font-size: .86rem; }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <div class="masthead">
+      <a class="brand" href="#product" aria-label="The North Face — ECOQuest">
+        <img id="brand-logo" src="./assets/tnf-logo.svg" alt="" hidden>
+        <svg id="fallback-logo" viewBox="0 0 110 54" aria-hidden="true">
+          <g fill="currentColor" font-family="Helvetica,Arial,sans-serif"
+             font-size="18" font-weight="700" text-anchor="end" letter-spacing="-1.2">
+            <text x="66" y="17">THE</text>
+            <text x="66" y="33">NORTH</text>
+            <text x="66" y="49">FACE</text>
+          </g>
+          <g fill="none" stroke="currentColor" stroke-width="8">
+            <path d="M68 6 A36 36 0 0 1 104 42 V49"/>
+            <path d="M68 17 A25 25 0 0 1 93 42 V49"/>
+            <path d="M68 28 A14 14 0 0 1 82 42 V49"/>
+          </g>
+        </svg>
+      </a>
+
+      <nav aria-label="Product navigation">
+        <a href="#product">Product</a>
+        <a href="#about">Description</a>
+        <a href="#bag">Bag (<span id="bag-count">0</span>)</a>
+      </nav>
+    </div>
+    <p class="breadcrumb micro">Kids / Equipment / ECOQuest</p>
+  </header>
+
+  <main>
+    <div class="product-layout" id="product">
+      <figure class="gallery">
+        <model-viewer id="model"
+          src="./DVE GWYEN IS ANNOYING.glb"
+          poster="./poster.png"
+          alt="Interactive 3D view of the ECOQuest game board with its carry handle and fold-out tray"
+          camera-controls touch-action="pan-y"
+          ar ar-modes="scene-viewer webxr quick-look"
+          tone-mapping="neutral" shadow-intensity="1" exposure="0.66"
+          camera-orbit="-675.6deg 87.16deg 0.6806m"
+          max-camera-orbit="auto 180deg auto"
+          field-of-view="36deg" animation-name="EXPLODE">
+
+          <button type="button" class="pin" slot="hotspot-1"
+            data-position="0.05979052966857454m 0.24531286477708056m 0.00433913316568646m"
+            data-normal="0.3121425986040733m 0.7781628909458164m 0.5450041406187169m"
+            data-visibility-attribute="visible" data-label="Handle"
+            title="Handle" aria-label="1: Handle" aria-pressed="false">1</button>
+
+          <button type="button" class="pin" slot="hotspot-3"
+            data-position="0.12496118567983297m 0.15829371339208037m -0.007073711530899085m"
+            data-normal="0.1643856587234253m -2.1902394235382734e-16m 0.9863961451699138m"
+            data-visibility-attribute="visible" data-label="Power button"
+            title="Power button" aria-label="2: Power button" aria-pressed="false">2</button>
+
+          <button type="button" class="pin" slot="hotspot-4"
+            data-position="0.12565409813574488m 0.14464819183329267m -0.007124264341604403m"
+            data-normal="0.24249758601287572m -2.1541701957979884e-16m 0.9701520091088449m"
+            data-visibility-attribute="visible" data-label="Bluetooth"
+            title="Bluetooth" aria-label="3: Bluetooth" aria-pressed="false">3</button>
+
+          <button type="button" class="pin" slot="hotspot-5"
+            data-position="0.10044730182182651m 1.6653345369377348e-16m -0.0019609961307511803m"
+            data-normal="0m -1m -2.220446049250313e-16m"
+            data-visibility-attribute="visible" data-label="Rubber base"
+            title="Rubber base" aria-label="4: Rubber base" aria-pressed="false">4</button>
+
+          <button type="button" class="ar-button" slot="ar-button">View in your space</button>
+        </model-viewer>
+
+        <figcaption class="gallery-foot">
+          <span id="note" role="status">Drag to rotate. Tap a number to explore.</span>
+          <a href="#about">Discover ECOQuest ↓</a>
+        </figcaption>
+      </figure>
+
+      <section class="details" aria-labelledby="product-name">
+        <p class="micro kicker">Kids’ collection / Outdoor play</p>
+        <h1 id="product-name">ECOQuest</h1>
+        <p class="subtitle">Interactive game board</p>
+        <p class="price">$149.99 <small>USD</small></p>
+
+        <div class="section">
+          <h2>Color: <span id="color-name">Green</span></h2>
+          <div class="swatches" role="group" aria-label="Choose a color">
+            <button type="button" class="swatch" data-variant="V2"
+              style="--sample:#486452" aria-label="Green" title="Green" aria-pressed="true"></button>
+            <button type="button" class="swatch" data-variant="V1"
+              style="--sample:#148480" aria-label="Teal" title="Teal" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-variant="V3"
+              style="--sample:linear-gradient(45deg,#575a42 38%,#a79c78 38% 70%,#454938 70%)"
+              aria-label="Camo" title="Camo" aria-pressed="false"></button>
+            <button type="button" class="swatch" data-variant="V4"
+              style="--sample:linear-gradient(45deg,#c77d45 52%,#dcc6a3 52%)"
+              aria-label="Adventure" title="Adventure" aria-pressed="false"></button>
+          </div>
+          <button type="button" class="buy" id="add-to-cart">Add to Cart</button>
+          <p class="status" id="cart-message" role="status"></p>
+        </div>
+
+        <div class="section">
+          <h2>View</h2>
+          <div class="options">
+            <button disabled type="button" data-orbit="178.1deg 83.3deg 0.6684m">Front</button>
+            <button disabled type="button" data-orbit="89.69deg 88.73deg 0.6774m">Side</button>
+            <button disabled type="button" data-orbit="-0.3109deg 179.4deg 0.6806m">Bottom</button>
+            <button disabled type="button" data-orbit="-0.9492deg 0.0000573deg 0.6806m">Top</button>
+            <button disabled type="button" data-orbit="-675.6deg 87.16deg 0.6806m">Reset</button>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>See how it works</h2>
+          <div class="options">
+            <button disabled type="button" data-clip="EXPLODE">Exploded view</button>
+            <button disabled type="button" data-clip="TRAY OC">Open / Close Tray</button>
+            <button disabled type="button" id="pause">Pause</button>
+          </div>
+          <p class="status" id="feedback" role="status"></p>
+        </div>
+      </section>
+    </div>
+
+    <section id="about" class="product-description" aria-labelledby="description-title">
+      <h2 id="description-title">Description</h2>
+      <p>
+        ECOQuest turns a trip to the park into a hands-on game. Each round starts
+        with an object on the screen. Players gather fallen leaves, twigs and other
+        natural materials, then compete to recreate the object on the fold-out tray.
+      </p>
+    </section>
+
+    <section class="bag" id="bag" aria-labelledby="bag-title">
+      <h2 id="bag-title">Shopping bag</h2>
+      <div id="bag-items"></div>
+      <p id="bag-total"></p>
+      <a id="return-link" href="#product">Back to ECOQuest ↑</a>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const $ = id => document.getElementById(id);
+      const all = selector => document.querySelectorAll(selector);
+      const model = $("model");
+      const colors = { V2: "Green", V1: "Teal", V3: "Camo", V4: "Adventure" };
+      const storageKey = "ecoquest.shopping-bag.v1";
+      const price = 14999;
+      const bag = Object.create(null);
+      let selected = "V2";
+      const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+      const money = cents => usd.format(cents / 100);
+
+      const logo = $("brand-logo");
+      function showLogo() {
+        if (!logo.naturalWidth) return;
+        logo.hidden = false;
+        $("fallback-logo").setAttribute("hidden", "");
+      }
+      logo.addEventListener("load", showLogo);
+      showLogo();
+
+      function applyVariant() {
+        if (!model.loaded) return;
+        if ((model.availableVariants || []).includes(selected)) {
+          model.variantName = selected;
+          $("feedback").textContent = "";
+        } else {
+          $("feedback").textContent =
+            `${colors[selected]} is selected for your bag. Its 3D preview is unavailable.`;
+        }
+      }
+
+      for (const button of all("[data-variant]")) {
+        button.addEventListener("click", () => {
+          selected = button.dataset.variant;
+          $("color-name").textContent = colors[selected];
+          $("cart-message").textContent = "";
+          for (const swatch of all("[data-variant]")) {
+            swatch.setAttribute("aria-pressed", String(swatch === button));
+          }
+          applyVariant();
+        });
+      }
+
+      function enableViewer() {
+        for (const button of all("[data-orbit]")) button.disabled = false;
+        for (const button of all("[data-clip]")) {
+          button.disabled = !(model.availableAnimations || []).includes(button.dataset.clip);
+        }
+        applyVariant();
+      }
+
+      model.addEventListener("load", enableViewer);
+      if (model.loaded) enableViewer();
+
+      model.addEventListener("error", () => {
+        $("note").textContent = "The 3D preview could not load.";
+        for (const button of all("[data-orbit], [data-clip], #pause")) button.disabled = true;
+      });
+
+      model.addEventListener("ar-status", event => {
+        if (event.detail.status === "failed") {
+          $("note").textContent = "AR could not open. You can still rotate the board here.";
+        }
+      });
+
+      for (const button of all("[data-orbit]")) {
+        button.addEventListener("click", () => {
+          model.cameraOrbit = button.dataset.orbit;
+        });
+      }
+
+      for (const pin of all(".pin")) {
+        pin.addEventListener("click", () => {
+          const select = pin.getAttribute("aria-pressed") !== "true";
+          for (const other of all(".pin")) {
+            other.setAttribute("aria-pressed", String(select && other === pin));
+          }
+          $("note").textContent = select
+            ? `${pin.textContent.trim()}. ${pin.dataset.label}`
+            : "Drag to rotate. Tap a number to explore.";
+        });
+      }
+
+      for (const button of all("[data-clip]")) {
+        button.addEventListener("click", () => {
+          model.pause();
+          model.animationName = button.dataset.clip;
+          model.currentTime = 0;
+          model.play({ repetitions: 1 });
+          $("pause").disabled = false;
+          $("pause").textContent = "Pause";
+        });
+      }
+
+      $("pause").addEventListener("click", () => {
+        if (model.paused) {
+          model.play({ repetitions: 1 });
+          $("pause").textContent = "Pause";
+        } else {
+          model.pause();
+          $("pause").textContent = "Resume";
+        }
+      });
+
+      model.addEventListener("finished", () => {
+        $("pause").disabled = true;
+        $("pause").textContent = "Pause";
+      });
+
+      // Keep the bag local to this browser. No checkout or payment is performed.
+      try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
+        for (const variant of [...Object.keys(colors), "original"]) {
+          const qty = saved?.[variant];
+          if (Number.isInteger(qty) && qty > 0 && qty <= 99) bag[variant] = qty;
+        }
+      } catch { /* Storage is optional. */ }
+
+      function renderBag() {
+        const list = $("bag-items");
+        list.replaceChildren();
+        let count = 0;
+
+        for (const [variant, qty] of Object.entries(bag)) {
+          count += qty;
+          const color = colors[variant] || "Original";
+          const row = document.createElement("div");
+          row.className = "bag-row";
+
+          const info = document.createElement("div");
+          const title = document.createElement("strong");
+          title.textContent = `ECOQuest — ${color}`;
+          const detail = document.createElement("div");
+          detail.textContent = `${money(price)} × ${qty} = ${money(price * qty)}`;
+          info.append(title, detail);
+
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "remove";
+          remove.dataset.remove = variant;
+          remove.textContent = "Remove one";
+          remove.setAttribute("aria-label", `Remove one ECOQuest in ${color}`);
+          row.append(info, remove);
+          list.append(row);
+        }
+
+        $("bag-count").textContent = String(count);
+        if (!count) list.textContent = "Your shopping bag is empty.";
+        $("bag-total").textContent = count ? `Subtotal: ${money(count * price)} USD` : "";
+      }
+
+      function saveBag() {
+        try { localStorage.setItem(storageKey, JSON.stringify(bag)); }
+        catch { /* Keep using the in-memory bag. */ }
+        renderBag();
+      }
+
+      $("add-to-cart").addEventListener("click", () => {
+        if ((bag[selected] || 0) >= 99) {
+          $("cart-message").textContent = `Your bag already contains 99 in ${colors[selected]}.`;
+          return;
+        }
+        bag[selected] = (bag[selected] || 0) + 1;
+        saveBag();
+        $("cart-message").textContent =
+          `Added ECOQuest in ${colors[selected]}. Quantity in bag: ${bag[selected]}.`;
+      });
+
+      $("bag-items").addEventListener("click", event => {
+        const button = event.target.closest("button[data-remove]");
+        if (!button) return;
+        const variant = button.dataset.remove;
+        if (!bag[variant]) return;
+        if (--bag[variant] === 0) delete bag[variant];
+        saveBag();
+        $("cart-message").textContent = `Removed one ECOQuest in ${colors[variant] || "Original"}.`;
+        const next = document.querySelector(`[data-remove="${variant}"]`)
+          || document.querySelector("[data-remove]") || $("return-link");
+        next.focus();
+      });
+
+      renderBag();
+    })();
+  </script>
+</body>
+</html>
